@@ -1,0 +1,36 @@
+id: agency.shopify.full-audit
+version: 1.0.0
+kind: skill
+engine: doddle-os>=1.0
+description: "Full 360° Shopify store audit that produces a frozen evidence record plus an executable work pack"
+inputs:
+  - {name: domain, type: string, required: true, description: "Store URL"}
+  - {name: current_window, type: string, required: true, description: "Current measurement window"}
+  - {name: comparison_window, type: string, required: false, description: "Identical-length comparison window"}
+  - {name: first_party_files, type: list, required: false, description: "GSC, Shopify Analytics, GA4, GBP and Admin exports"}
+  - {name: goal, type: string, required: true, description: "Commercial outcome, e.g. enquiries or revenue"}
+  - {name: owners, type: list, required: false, description: "Roles that will execute the handoff"}
+outputs:
+  - {name: evidence_record, type: markdown, description: "Frozen full-project audit report"}
+  - {name: work_pack, type: directory, description: "execution/ with register, decisions, playbooks, baseline, changelog"}
+  - {name: content_workstream, type: directory, description: "content/ strategy, calendars and GBP plans"}
+  - {name: verification, type: json, description: "dshop check envelope"}
+tools:
+  - {id: doddle.tool.cli.shopify-audit, required: true, fallback: manual_review}
+  - {id: doddle.tool.cli.dseo, required: false, fallback: manual_review}
+  - {id: doddle.tool.cli.dsocial, required: false, fallback: manual_review}
+  - {id: doddle.tool.v1.shopify.searchCatalog, required: false, fallback: manual_review}
+  - {id: doddle.tool.v1.gsc.getSearchAnalytics, required: false, fallback: user_export}
+  - {id: doddle.tool.v1.ga4.getReport, required: false, fallback: not_available}
+integrations:
+  - shopify
+  - google-search-console
+  - google-analytics
+nodes:
+  - {id: frame, type: agent, ref: researcher, needs: [inputs], produces: [scope]}
+  - {id: intake, type: tool, ref: doddle.tool.cli.shopify-audit, needs: [scope], produces: [verification]}
+  - {id: measure, type: agent, ref: seo-strategist, needs: [intake], produces: [findings]}
+  - {id: report, type: agent, ref: seo-strategist, needs: [findings], produces: [evidence_record]}
+  - {id: approve_handoff, type: gate, needs: [evidence_record], produces: [approval], approvers: [owner], timeout_s: 86400, on_approve: proceed, on_reject: revise}
+  - {id: handoff, type: agent, ref: planner, needs: [approval], produces: [work_pack, content_workstream]}
+on_fail: {retry: 1, fallback: manual_review}

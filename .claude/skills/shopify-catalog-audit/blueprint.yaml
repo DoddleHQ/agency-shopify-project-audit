@@ -1,0 +1,20 @@
+id: agency.shopify.catalog
+version: 1.0.0
+kind: skill
+engine: doddle-os>=1.0
+description: "Shopify catalog integrity: products, variants, images, descriptions, pricing, collections, taxonomy and PDP schema"
+inputs:
+  - {name: store_url, type: string, required: true, description: "Shopify store URL"}
+  - {name: pdp_url, type: string, required: false, description: "A representative product page URL"}
+outputs:
+  - {name: report, type: markdown, description: "Catalog findings and fixes"}
+  - {name: envelope, type: json, description: "dshop catalog envelope"}
+tools:
+  - {id: doddle.tool.cli.shopify-audit, required: true, fallback: manual_review}
+  - {id: doddle.tool.cli.dseo, required: false, fallback: manual_review}
+  - {id: doddle.tool.v1.shopify.searchCatalog, required: false, fallback: manual_review}
+nodes:
+  - {id: run, type: tool, ref: doddle.tool.cli.shopify-audit, needs: [inputs], produces: [envelope]}
+  - {id: sample, type: tool, ref: doddle.tool.v1.shopify.searchCatalog, needs: [run], produces: [catalog_sample]}
+  - {id: narrate, type: agent, ref: seo-strategist, needs: [run, sample], produces: [report]}
+on_fail: {retry: 1, fallback: manual_review}

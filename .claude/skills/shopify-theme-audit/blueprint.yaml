@@ -1,0 +1,19 @@
+id: agency.shopify.theme
+version: 1.0.0
+kind: skill
+engine: doddle-os>=1.0
+description: "Shopify storefront/theme audit: canonicals, faceting, robots, hreflang, JSON-LD, performance and checkout"
+inputs:
+  - {name: store_url, type: string, required: true, description: "Shopify store URL"}
+  - {name: max_pages, type: int, required: false, description: "Crawl size for dseo audit"}
+outputs:
+  - {name: report, type: markdown, description: "Storefront findings and fixes"}
+  - {name: envelope, type: json, description: "dshop storefront envelope"}
+tools:
+  - {id: doddle.tool.cli.shopify-audit, required: true, fallback: manual_review}
+  - {id: doddle.tool.cli.dseo, required: true, fallback: manual_review}
+nodes:
+  - {id: run, type: tool, ref: doddle.tool.cli.shopify-audit, needs: [inputs], produces: [envelope]}
+  - {id: crawl, type: tool, ref: doddle.tool.cli.dseo, needs: [inputs], produces: [crawl_envelope]}
+  - {id: narrate, type: agent, ref: technical-auditor, needs: [run, crawl], produces: [report]}
+on_fail: {retry: 1, fallback: manual_review}
